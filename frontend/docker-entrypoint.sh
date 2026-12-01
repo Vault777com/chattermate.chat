@@ -1,18 +1,34 @@
 #!/bin/sh
 
+# Ease of setup: when only VITE_API_URL is provided (e.g. from Coolify's
+# auto-generated SERVICE_URL_BACKEND), derive the WebSocket and widget URLs
+# from it instead of requiring all three to be set by hand.
+API_URL="${VITE_API_URL:-}"
+WS_URL="${VITE_WS_URL:-}"
+WIDGET_URL="${VITE_WIDGET_URL:-}"
+if [ -n "$API_URL" ]; then
+  if [ -z "$WS_URL" ]; then
+    WS_URL=$(printf '%s' "$API_URL" | sed -e 's|^https://|wss://|' -e 's|^http://|ws://|' -e 's|/api/v[0-9]*/\{0,1\}$||')
+  fi
+  if [ -z "$WIDGET_URL" ]; then
+    WIDGET_URL=$(printf '%s' "$API_URL" | sed -e 's|/api/v[0-9]*/\{0,1\}$||')
+  fi
+fi
+export API_URL WS_URL WIDGET_URL
+
 # Generate config.js with runtime environment variables
 cat <<EOF > /usr/share/nginx/html/config.js
 // Runtime configuration generated at container startup.
 // Assigned to \`self\`, not \`window\`: the page sees it as window.APP_CONFIG
 // (self === window there), and the service worker can importScripts() this
 // same file to read the Firebase config, which has no window object.
-// Empty VITE_* values fall back to the app's same-origin defaults (see
+// Empty values fall back to the app's same-origin defaults (see
 // public/config.js and src/config/api.ts) — never localhost:8000.
 self.APP_CONFIG = {
   // API URLs
-  API_URL: "${VITE_API_URL:-}",
-  WS_URL: "${VITE_WS_URL:-}",
-  WIDGET_URL: "${VITE_WIDGET_URL:-}",
+  API_URL: "${API_URL}",
+  WS_URL: "${WS_URL}",
+  WIDGET_URL: "${WIDGET_URL}",
   
   // Firebase Configuration
   FIREBASE_API_KEY: "${VITE_FIREBASE_API_KEY:-}",
