@@ -14,6 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 """
 
+import json
 import os
 from pydantic_settings import BaseSettings
 from typing import List, Literal, NamedTuple, Optional
@@ -433,6 +434,29 @@ class Settings(BaseSettings):
         "env_file": ENV_FILE,
         "extra": "allow",  # This allows extra fields from .env
     }
+
+def _normalize_cors_origins_env() -> None:
+    """Make any CORS_ORIGINS value parseable by pydantic-settings.
+
+    The Settings field is List[str], which pydantic-settings decodes from
+    JSON. A deployment (e.g. Coolify) can inject a plain URL, a
+    comma-separated list, or an empty string instead, which would crash
+    every backend service with JSONDecodeError at import time. Rewrite the
+    env var into a JSON list before Settings() is instantiated.
+    """
+    raw = os.environ.get("CORS_ORIGINS")
+    if raw is None:
+        return
+    raw = raw.strip()
+    if not raw:
+        os.environ["CORS_ORIGINS"] = "[]"
+        return
+    if not raw.startswith("["):
+        origins = [origin.strip() for origin in raw.split(",") if origin.strip()]
+        os.environ["CORS_ORIGINS"] = json.dumps(origins)
+
+
+_normalize_cors_origins_env()
 
 settings = Settings()
 
