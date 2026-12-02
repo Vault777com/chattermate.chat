@@ -76,10 +76,13 @@ services:
       - TIMEOUT=120
       - LOG_LEVEL=info
       - ENVIRONMENT=production
-      # Auto: derived from the domains set in the Coolify UI
+      # Auto: derived from the domains set in the Coolify UI.
+      # CORS_ORIGINS must be a JSON list string (pydantic List[str] parses it
+      # as JSON), so the default wraps the auto frontend URL in ["..."].
+      # Manual overrides must also be JSON: CORS_ORIGINS=["https://app.example.com","https://other.example.com"]
       - FRONTEND_URL=${FRONTEND_URL:-${SERVICE_URL_FRONTEND:-}}
       - BACKEND_URL=${BACKEND_URL:-${SERVICE_URL_BACKEND:-}}
-      - CORS_ORIGINS=${CORS_ORIGINS:-${SERVICE_URL_FRONTEND:-}}
+      - CORS_ORIGINS=${CORS_ORIGINS:-["${SERVICE_URL_FRONTEND:-http://localhost:3000}"]}
       # Auto: random secrets Coolify generates for SERVICE_PASSWORD_*
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:-${SERVICE_PASSWORD_JWT:-change-me}}
       - CONVERSATION_SECRET_KEY=${CONVERSATION_SECRET_KEY:-${SERVICE_PASSWORD_CONVERSATION:-change-me}}
