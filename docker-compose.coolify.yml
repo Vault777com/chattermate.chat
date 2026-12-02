@@ -103,10 +103,26 @@ services:
     networks:
       - chattermate-network
     restart: unless-stopped
+    # Shared volumes use nocopy so several services mounting the same volume
+    # never race on Docker's initial image->volume copy (mkdir ... file exists).
+    # The command pre-creates the directories the image would have seeded.
+    command: bash -c "mkdir -p uploads/agents temp .cache/huggingface/hub && ./scripts/start.sh"
     volumes:
-      - backend_data:/app/uploads
-      - temp_data:/app/temp
-      - huggingface_cache:/app/.cache/huggingface
+      - type: volume
+        source: backend_data
+        target: /app/uploads
+        volume:
+          nocopy: true
+      - type: volume
+        source: temp_data
+        target: /app/temp
+        volume:
+          nocopy: true
+      - type: volume
+        source: huggingface_cache
+        target: /app/.cache/huggingface
+        volume:
+          nocopy: true
     healthcheck:
       test: ["CMD", "curl", "-X", "GET", "-f", "http://localhost:8000/health"]
       interval: 10s
@@ -118,7 +134,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.backend.prod
-    command: python -m app.workers.knowledge_processor
+    command: bash -c "mkdir -p uploads/agents temp .cache/huggingface/hub && python -m app.workers.knowledge_processor"
     environment:
       - DATABASE_URL=${DATABASE_URL:-postgresql+psycopg://postgres:${SERVICE_PASSWORD_POSTGRESQL:-postgres}@db:5432/chattermate}
       - REDIS_ENABLED=true
@@ -141,9 +157,21 @@ services:
       - chattermate-network
     restart: always
     volumes:
-      - backend_data:/app/uploads
-      - temp_data:/app/temp
-      - huggingface_cache:/app/.cache/huggingface
+      - type: volume
+        source: backend_data
+        target: /app/uploads
+        volume:
+          nocopy: true
+      - type: volume
+        source: temp_data
+        target: /app/temp
+        volume:
+          nocopy: true
+      - type: volume
+        source: huggingface_cache
+        target: /app/.cache/huggingface
+        volume:
+          nocopy: true
     logging:
       driver: "json-file"
       options:
@@ -175,7 +203,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.backend.prod
-    command: python -m app.workers.ticket_investigator
+    command: bash -c "mkdir -p .cache/huggingface/hub && python -m app.workers.ticket_investigator"
     environment:
       - DATABASE_URL=${DATABASE_URL:-postgresql+psycopg://postgres:${SERVICE_PASSWORD_POSTGRESQL:-postgres}@db:5432/chattermate}
       - REDIS_ENABLED=true
@@ -194,7 +222,11 @@ services:
       - chattermate-network
     restart: always
     volumes:
-      - huggingface_cache:/app/.cache/huggingface
+      - type: volume
+        source: huggingface_cache
+        target: /app/.cache/huggingface
+        volume:
+          nocopy: true
     logging:
       driver: "json-file"
       options:
