@@ -10,9 +10,11 @@
 #   2. Set the DOMAIN of the `backend` service (e.g. https://api.yourdomain.com)
 #      -> Coolify generates SERVICE_URL_BACKEND (used for VITE_API_URL,
 #         BACKEND_URL; the entrypoint derives wss:// widget/WS URLs from it)
-#   3. Nothing else for secrets: SERVICE_PASSWORD_POSTGRESQL / _JWT / _ENCRYPTION
-#      / _CONVERSATION are random values Coolify auto-generates when it sees
-#      them in this file. They can be overridden in the Environment tab.
+#   3. Nothing else for secrets: SERVICE_PASSWORD_POSTGRESQL / _JWT / _CONVERSATION
+#      are random values Coolify auto-generates when it sees them in this file.
+#      They can be overridden in the Environment tab. ENCRYPTION_KEY is the ONE
+#      secret that must be set by hand (Fernet key, double base64 — see the
+#      backend service below for the generation command).
 #
 # The only variables you may still want to add in the Environment tab are
 # your own values: LLM provider keys (OPENAI_API_KEY etc.), channel
@@ -86,7 +88,12 @@ services:
       # Auto: random secrets Coolify generates for SERVICE_PASSWORD_*
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:-${SERVICE_PASSWORD_JWT:-change-me}}
       - CONVERSATION_SECRET_KEY=${CONVERSATION_SECRET_KEY:-${SERVICE_PASSWORD_CONVERSATION:-change-me}}
-      - ENCRYPTION_KEY=${ENCRYPTION_KEY:-${SERVICE_PASSWORD_ENCRYPTION:-change-me}}
+      # ENCRYPTION_KEY has NO default: it must be a Fernet key, base64-encoded
+      # TWICE, or the backend refuses to start (it encrypts chats at rest and a
+      # wrong key makes data unreadable). Generate ONE, set it in the Coolify
+      # Environment tab, and never change it afterwards:
+      #   python3 -c "import base64,os; print(base64.b64encode(base64.urlsafe_b64encode(os.urandom(32))).decode())"
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:-}
       - WIDGET_FRAME_URL=${WIDGET_FRAME_URL:-}
       # HuggingFace caching configuration
       - HF_HOME=/app/.cache/huggingface
